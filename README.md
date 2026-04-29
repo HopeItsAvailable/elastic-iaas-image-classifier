@@ -19,48 +19,41 @@ A highly available, multi-tier cloud application designed to process concurrent 
 ### System Architecture
 
 ```mermaid
-graph TD
-    %% Define external users
+graph LR
+    %% Actors and Storage
     User((Users))
+    S3[(Input bucket)]
+    DB[(Output DB)]
 
-    %% Define the Web Tier
-    subgraph "Web Tier (EC2)"
-        Controller[Controller / server.py]
+    %% Web Tier
+    subgraph "Web Tier"
+        Controller[Controller]
     end
 
-    %% Define the Message Queues
+    %% SQS Queues
     subgraph "Amazon SQS"
         ReqQueue[Request Queue]
         RespQueue[Response Queue]
     end
 
-    %% Define the App Tier
-    subgraph "Application Tier (Auto-Scaled EC2s)"
-        Worker1[Worker Node]
-        Worker2[Worker Node]
-        WorkerN[Worker Node...]
+    %% App Tier
+    subgraph "Application Tier"
+        AppNodes[Worker Instances]
     end
 
-    %% Define Storage
-    subgraph "AWS Storage"
-        S3[(S3 Input Bucket)]
-        DB[(DynamoDB Cache)]
-    end
+    %% Web Tier Connections
+    User -- "Images" --> Controller
+    Controller -- "Results" --> User
+    Controller -- "Images" --> S3
+    Controller -- "Requests" --> ReqQueue
+    RespQueue -- "Results" --> Controller
 
-    %% Draw Connections
-    User -- "HTTP POST (Image)" --> Controller
-    Controller -- "Return Result" --> User
-    
-    Controller -- "1. Upload Image" --> S3
-    Controller -- "2. Send Task" --> ReqQueue
-    
-    ReqQueue -- "3. Pull Task" --> Worker1
-    ReqQueue -.-> Worker2
-    ReqQueue -.-> WorkerN
-    
-    Worker1 -- "4. Fetch Image" --> S3
-    Worker1 -- "5. Save Result" --> DB
-    Worker1 -- "6. Push Result" --> RespQueue
-    
-    RespQueue -- "7. Poll for Result" --> Controller
+    %% App Tier Connections
+    ReqQueue -- "Requests" --> AppNodes
+    AppNodes -- "Results" --> RespQueue
+    S3 <--> |"Images"| AppNodes
+    AppNodes -- "Results" --> DB
+
+    %% Autoscaling Link
+    Controller -. "Autoscaling" .-> AppNodes
 ```
