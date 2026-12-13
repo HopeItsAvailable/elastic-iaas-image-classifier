@@ -22,8 +22,8 @@ A highly available, multi-tier cloud application designed to process concurrent 
 graph LR
     %% Actors and Storage
     User((Users))
-    S3[(Input bucket)]
-    DB[(Output DB)]
+    S3[(Input Bucket)]
+    DB[(DynamoDB<br/>Warm Cache & Results)]
 
     %% Web Tier
     subgraph "Web Tier"
@@ -50,9 +50,9 @@ graph LR
 
     %% App Tier Connections
     ReqQueue -- "Requests" --> AppNodes
+    AppNodes <--> |"Cache Lookup / Write"| DB
+    S3 -- "Images (Cache Miss)" --> AppNodes
     AppNodes -- "Results" --> RespQueue
-    S3 <--> |"Images"| AppNodes
-    AppNodes -- "Results" --> DB
 
     %% Autoscaling Link
     Controller -. "Autoscaling" .-> AppNodes
